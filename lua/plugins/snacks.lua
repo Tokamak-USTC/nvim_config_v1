@@ -22,88 +22,7 @@ local outline_layout = {
   },
 }
 
-local dashboard = {
-  glitch = nil,
-  timer_id = nil,
-}
-
-function dashboard.calc_logo_width(logo)
-  local lines = vim.split(logo, "\n", { plain = true })
-  local width = 0
-  for _, line in ipairs(lines) do
-    width = math.max(width, vim.api.nvim_strwidth(line))
-  end
-  return width
-end
-
-dashboard.logo = require("global.ui.ascii_arts").Tokamak.original
-dashboard.logo_width = dashboard.calc_logo_width(dashboard.logo)
-
-function dashboard.header()
-  return {
-    text = {
-      { dashboard.logo, hl = "SnacksDashboardLogo", width = dashboard.logo_width },
-    },
-    align = "center",
-    padding = 3,
-  }
-end
-
-function dashboard.stop_timer()
-  if dashboard.timer_id ~= nil then
-    vim.fn.timer_stop(dashboard.timer_id)
-    dashboard.timer_id = nil
-  end
-end
-
-local function is_dashboard(buf)
-  return buf ~= nil and buf ~= 0 and vim.bo[buf].filetype == "snacks_dashboard"
-end
-
-function dashboard.start_timer()
-  dashboard.glitch = dashboard.glitch or require("global.ui.animation").glitch()
-  dashboard.stop_timer()
-  dashboard.timer_id = vim.fn.timer_start(32, function()
-    local ok, buf = pcall(vim.api.nvim_get_current_buf)
-    if not ok or not is_dashboard(buf) then
-      return
-    end
-    local logo, color = dashboard.glitch()
-    if color == 0 then
-      vim.api.nvim_set_hl(0, "SnacksDashboardLogo", { fg = "#30D7FF" })
-    elseif color == 1 then
-      vim.api.nvim_set_hl(0, "SnacksDashboardLogo", { fg = "#FFC060" })
-    else
-      vim.api.nvim_set_hl(0, "SnacksDashboardLogo", { fg = "#3000FF" })
-    end
-    dashboard.logo = logo
-    dashboard.logo_width = dashboard.calc_logo_width(logo)
-    vim.api.nvim_exec_autocmds("User", { pattern = "SnacksDashboardUpdate", modeline = false })
-  end, { ["repeat"] = -1 })
-end
-
--- stylua: ignore
-local dashboard_keys = {
-  { icon = " ", key = "f", desc = "Find Things", action = function() Snacks.picker() end },
-  { icon = " ", key = "r", desc = "Recent Files", action = function() Snacks.picker.recent() end },
-  { icon = " ", key = "c", desc = "Config", action = function() Snacks.picker.files({ cwd = vim.fn.stdpath("config") }) end, },
-  { icon = " ", key = "l", desc = "Lazy", action = ":Lazy" },
-  { icon = " ", key = "q", desc = "Quit", action = ":qa" },
-}
-
----@type snacks.dashboard.Config
-local dashboard_config = {
-  enabled = true,
-  width = 60,
-  preset = {
-    keys = dashboard_keys,
-  },
-  sections = {
-    dashboard.header,
-    { section = "keys", gap = 1, padding = 4 },
-    { section = "startup", icon = "  " },
-  },
-}
+local dashboard = require("global.ui.dashboard")
 
 ---@type snacks.picker.Config
 local picker_config = {
@@ -260,22 +179,12 @@ return {
   "Tokamak-USTC/snacks.nvim",
   priority = 1000,
   lazy = false,
-  init = function()
-    vim.api.nvim_create_autocmd("User", {
-      pattern = "SnacksDashboardOpened",
-      callback = dashboard.start_timer,
-    })
-
-    vim.api.nvim_create_autocmd("User", {
-      pattern = "SnacksDashboardClosed",
-      callback = dashboard.stop_timer,
-    })
-  end,
+  init = dashboard.setup,
 
   ---@type snacks.Config
   opts = {
     animate = { enabled = false },
-    dashboard = dashboard_config,
+    dashboard = dashboard.config,
     scroll = { enabled = false },
     notifier = {
       enabled = true,
